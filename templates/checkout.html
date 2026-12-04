@@ -9,8 +9,18 @@
 <p>Checkout: {{ reservation.end_date }}</p>
 <p>Guests: {{ reservation.num_guests }}</p>
 
-<h3>Total: ${{ "%.2f"|format(total) }}</h3>
+<p>Base Price: ${{ "%.2f"|format(base_price) }}</p>
 
+{% for extra in extras %}
+<p>
+    {{ extra.item_name }} x {{ extra.quantity }}
+    - ${{ "%.2f"|format(extra.subtotal) }}
+</p>
+{% endfor %}
+
+<p>Extras: ${{ "%.2f"|format(extras_total) }}</p>
+
+<h3>Total: ${{ "%.2f"|format(total) }}</h3>
 <form method="POST">
     <label for="payment_method">Payment Method</label>
 
