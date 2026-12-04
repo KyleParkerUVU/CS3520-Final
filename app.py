@@ -75,6 +75,8 @@ def book(facility_id):
             abort(404)
 
         amenities = get_amenities(cursor, facility_id)
+        cursor.execute("SELECT * FROM extra_item ORDER BY item_name")
+        extras = cursor.fetchall()
         error = None
         status_code = 200
 
@@ -92,6 +94,7 @@ def book(facility_id):
         "reservation.html",
         site=site,
         amenities=amenities,
+        extras=extras,
         today=date.today().isoformat(),
         error=error,
     ), status_code
@@ -198,9 +201,47 @@ def save_reservation(cursor, site):
             guests,
         ),
     )
-    return cursor.lastrowid, None, 201
+    reservation_id = cursor.lastrowid
 
+    cursor.execute("SELECT extra_item_id FROM extra_item")
+    extras = cursor.fetchall()
 
+    for extra in extras:
+        extra_id = extra["extra_item_id"]
+
+        try:
+            quantity = int(request.form.get(f"extra_{extra_id}", "0"))
+        except ValueError:
+            return None, "Enter a valid quantity for extras.", 400
+
+        if quantity < 0 or quantity > 100:
+            return None, "Invalid extra quantity.", 400
+
+        if quantity > 0:
+            cursor.execute(
+                """
+                INSERT INTO reservation_extra
+                    (reservation_id, extra_item_id, quantity)
+                VALUES (%s, %s, %s)
+                """,
+                (reservation_id, extra_id, quantity),
+            )
+
+    return reservation_id, None, 201
+def get_reservation_extras(cursor, reservation_id):
+    cursor.execute(
+        """
+        SELECT e.item_name, e.unit_price, re.quantity,
+               e.unit_price * re.quantity AS subtotal
+        FROM reservation_extra AS re
+        JOIN extra_item AS e
+            ON re.extra_item_id = e.extra_item_id
+        WHERE re.reservation_id = %s
+        """,
+        (reservation_id,),
+    )
+
+    return cursor.fetchall()
 @app.get("/reservations/<int:reservation_id>")
 def confirmation(reservation_id):
     with closing(connect()) as db, closing(db.cursor(dictionary=True)) as cursor:
@@ -218,6 +259,7 @@ def confirmation(reservation_id):
             (reservation_id,),
         )
         reservation = cursor.fetchone()
+        extras = get_reservation_extras(cursor, reservation_id)
 
     if reservation is None:
         abort(404)
@@ -225,8 +267,16 @@ def confirmation(reservation_id):
     nights = (reservation["end_date"] - reservation["start_date"]).days
     units = nights if reservation["booking_type"] == "Overnight" else 1
     base_price = reservation["base_rate"] * units
+    extras_total = sum(extra["subtotal"] for extra in extras)
+    total = base_price + extras_total
+
     return render_template(
-        "confirmation.html", reservation=reservation, base_price=base_price
+        "confirmation.html",
+        reservation=reservation,
+        base_price=base_price,
+        extras=extras,
+        extras_total=extras_total,
+        total=total
     )
 @app.route("/reservations/<int:reservation_id>/checkout", methods=["GET", "POST"])
 def checkout(reservation_id):
@@ -258,7 +308,10 @@ def checkout(reservation_id):
         ).days
 
         units = nights if reservation["booking_type"] == "Overnight" else 1
-        total = reservation["base_rate"] * units
+        base_price = reservation["base_rate"] * units
+        extras = get_reservation_extras(cursor, reservation_id)
+        extras_total = sum(extra["subtotal"] for extra in extras)
+        total = base_price + extras_total
 
         if request.method == "POST":
             payment_method = request.form.get("payment_method")
@@ -291,6 +344,16 @@ def checkout(reservation_id):
                 url_for("confirmation", reservation_id=reservation_id),
                 code=303,
             )
+
+    return render_template(
+        "checkout.html",
+        reservation=reservation,
+        base_price=base_price,
+        extras=extras,
+        extras_total=extras_total,
+        total=total,
+    )
+    
 
     return render_template(
         "checkout.html",
