@@ -312,5 +312,65 @@ def dashboard():
         total_revenue=total_revenue,
         reservations=reservations
     )
+@app.get("/my_reservations")
+def my_reservations():
+    email = request.args.get("email", "").strip()
+    reservations = []
+
+    if email:
+        with closing(connect()) as db, closing(db.cursor(dictionary=True)) as cursor:
+            cursor.execute(
+                """
+                SELECT r.*, f.spot_code, t.type_name
+                FROM reservation AS r
+                JOIN camper AS c ON r.camper_id = c.camper_id
+                JOIN facility AS f ON r.facility_id = f.facility_id
+                JOIN facility_type AS t ON f.facility_type_id = t.facility_type_id
+                WHERE c.email = %s
+                ORDER BY r.start_date DESC
+                """,
+                (email,),
+            )
+            reservations = cursor.fetchall()
+
+    return render_template(
+        "my_reservations.html",
+        reservations=reservations
+    )
+@app.route("/manage_facilities", methods=["GET", "POST"])
+def manage_facilities():
+    with closing(connect()) as db, closing(db.cursor(dictionary=True)) as cursor:
+        if request.method == "POST":
+            facility_id = request.form.get("facility_id", type=int)
+            status = request.form.get("status")
+
+            if facility_id is None:
+                abort(400)
+
+            if status not in ("Available", "Maintenance", "Closed"):
+                abort(400)
+
+            cursor.execute(
+                """
+                UPDATE facility
+                SET status = %s
+                WHERE facility_id = %s
+                """,
+                (status, facility_id),
+            )
+
+            db.commit()
+
+            return redirect(url_for("manage_facilities"), code=303)
+
+        cursor.execute(
+            FACILITY_QUERY + " ORDER BY c.name, f.spot_code"
+        )
+        facilities = cursor.fetchall()
+
+    return render_template(
+        "manage_facilities.html",
+        facilities=facilities
+    )
 if __name__ == "__main__":
     app.run(debug=True)
