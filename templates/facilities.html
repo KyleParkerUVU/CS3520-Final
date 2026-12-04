@@ -5,13 +5,24 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Cottonwood Creek Campgrounds</title>
 </head>
+
 <body>
     <main>
         <h1>Cottonwood Creek Campgrounds</h1>
+
         <nav>
-    <a href="{{ url_for('facilities') }}">Home</a>
-    <a href="{{ url_for('dashboard') }}">Staff Dashboard</a>
-</nav>
+            <a href="{{ url_for('index') }}">Home</a>
+            <a href="{{ url_for('facilities') }}">Facilities</a>
+            <a href="{{ url_for('dashboard') }}">Staff Dashboard</a>
+        </nav>
+
+        <p><a href="{{ url_for('index') }}">Search Facilities</a></p>
+
+        <p>{{ sites|length }} facilities found.</p>
+
+        {% if not sites %}
+        <p>No facilities match your search criteria.</p>
+        {% endif %}
 
         {% for campground, campground_sites in sites|groupby("campground_name") %}
         <section>
