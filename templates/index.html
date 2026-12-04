@@ -5,37 +5,60 @@
 
 <p>Find and reserve campsites, RV sites, cabins, and day-use facilities.</p>
 
-<h3>Find a Facility</h3>
+<h2>Find Available Facilities</h2>
 
-<form method="GET" action="/facilities">
-    <label for="start_date">Arrival</label>
-    <input type="datetime-local" id="start_date" name="start_date" required>
+<form method="GET" action="{{ url_for('facilities') }}">
+    <p>
+        <label for="start_date">Arrival Date</label>
+        <input type="date" id="start_date" name="start_date" required>
+    </p>
 
-    <label for="end_date">Departure</label>
-    <input type="datetime-local" id="end_date" name="end_date" required>
+    <p>
+        <label for="end_date">Departure Date</label>
+        <input type="date" id="end_date" name="end_date">
+    </p>
 
-    <label for="booking_type">Stay Type</label>
-    <select id="booking_type" name="booking_type">
-        <option value="">All Types</option>
-        <option value="Overnight">Overnight</option>
-        <option value="Day-Use">Day-Use</option>
-    </select>
+    <p>
+        <label for="booking_type">Stay Type</label>
+        <select id="booking_type" name="booking_type">
+            <option value="">All Types</option>
+            <option value="Overnight">Overnight</option>
+            <option value="Day-Use">Day-Use</option>
+        </select>
+    </p>
 
-    <label for="num_guests">Number of Guests</label>
-    <input type="number" id="num_guests" name="num_guests" min="1" value="1" required>
+    <p>
+        <label for="facility_type">Facility Type</label>
+        <select id="facility_type" name="facility_type">
+            <option value="">All Facilities</option>
+            {% for type in facility_types %}
+            <option value="{{ type.type_name }}">
+                {{ type.type_name }}
+            </option>
+            {% endfor %}
+        </select>
+    </p>
+
+    <p>
+        <label for="amenity">Required Amenity</label>
+        <select id="amenity" name="amenity">
+            <option value="">Any Amenity</option>
+            {% for amenity in amenities %}
+            <option value="{{ amenity.amenity_id }}">
+                {{ amenity.amenity_name }}
+            </option>
+            {% endfor %}
+        </select>
+    </p>
+
+    <p>
+        <label for="num_guests">Number of Guests</label>
+        <input type="number" id="num_guests" name="num_guests"
+               min="1" value="1" required>
+    </p>
 
     <button type="submit">Search Availability</button>
 </form>
 
-<h3>Our Facilities</h3>
-
-<ul>
-    <li>Tent campsites</li>
-    <li>30-amp RV sites</li>
-    <li>50-amp RV sites</li>
-    <li>Rustic cabins</li>
-    <li>Picnic pavilions</li>
-    <li>Group BBQ shelters</li>
-    <li>Waterfront day-use areas</li>
-</ul>
+<p><a href="{{ url_for('facilities') }}">Browse All Facilities</a></p>
 {% endblock %}
