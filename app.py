@@ -196,3 +196,7 @@ def confirmation(reservation_id):
     return render_template(
         "confirmation.html", reservation=reservation, base_price=base_price
     )
+if __name__ == "__main__":
+    app.run(debug=True)
+
+
