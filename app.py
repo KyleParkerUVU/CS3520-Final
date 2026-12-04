@@ -490,8 +490,7 @@ def dashboard():
             FROM reservation AS r
             JOIN camper AS c ON r.camper_id = c.camper_id
             JOIN facility AS f ON r.facility_id = f.facility_id
-            WHERE r.start_date >= CURDATE()
-            AND r.status IN ('Pending', 'Confirmed')
+            WHERE r.status IN ('Pending', 'Confirmed', 'Checked-In')
             ORDER BY r.start_date
         """)
         reservations = cursor.fetchall()
@@ -564,5 +563,34 @@ def manage_facilities():
         "manage_facilities.html",
         facilities=facilities
     )
+@app.post("/reservations/<int:reservation_id>/status")
+def update_reservation_status(reservation_id):
+    status = request.form.get("status")
+
+    transitions = {
+        "Checked-In": "Confirmed",
+        "Completed": "Checked-In"
+    }
+
+    if status not in transitions:
+        abort(400)
+
+    with closing(connect()) as db, closing(db.cursor(dictionary=True)) as cursor:
+        cursor.execute(
+            """
+            UPDATE reservation
+            SET status = %s
+            WHERE reservation_id = %s
+            AND status = %s
+            """,
+            (status, reservation_id, transitions[status]),
+        )
+
+        if cursor.rowcount == 0:
+            abort(409)
+
+        db.commit()
+
+    return redirect(url_for("dashboard"), code=303)
 if __name__ == "__main__":
     app.run(debug=True)
