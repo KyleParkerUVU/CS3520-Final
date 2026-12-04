@@ -1,1 +1,45 @@
+{% extends "base.html" %}
 
+{% block content %}
+<h2>My Reservations</h2>
+
+<form method="GET">
+    <label for="email">Email Address</label>
+    <input type="email" id="email" name="email" value="{{ request.args.get('email', '') }}" required>
+    <button type="submit">Find Reservations</button>
+</form>
+
+<h3>Reservations</h3>
+
+<table>
+    <thead>
+        <tr>
+            <th>Reservation ID</th>
+            <th>Facility</th>
+            <th>Facility Type</th>
+            <th>Arrival</th>
+            <th>Departure</th>
+            <th>Guests</th>
+            <th>Status</th>
+        </tr>
+    </thead>
+
+    <tbody>
+        {% for reservation in reservations %}
+        <tr>
+            <td>{{ reservation.reservation_id }}</td>
+            <td>{{ reservation.spot_code }}</td>
+            <td>{{ reservation.type_name }}</td>
+            <td>{{ reservation.start_date }}</td>
+            <td>{{ reservation.end_date }}</td>
+            <td>{{ reservation.num_guests }}</td>
+            <td>{{ reservation.status }}</td>
+        </tr>
+        {% else %}
+        <tr>
+            <td colspan="7">No reservations found.</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}
