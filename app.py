@@ -150,10 +150,37 @@ def save_reservation(cursor, site):
     if cursor.fetchone() is not None:
         return None, "This site is already booked for those dates.", 409
 
-    cursor.execute("SELECT camper_id FROM camper ORDER BY camper_id LIMIT 1")
-    camper = cursor.fetchone()
-    if camper is None:
-        return None, "Load the seed data to add a demo camper.", 503
+    first_name = request.form.get("first_name", "").strip()
+    last_name = request.form.get("last_name", "").strip()
+    email = request.form.get("email", "").strip().lower()
+    phone = request.form.get("phone", "").strip()
+    emergency_contact = request.form.get("emergency_contact", "").strip()
+
+    if not all([first_name, last_name, email, phone]):
+        return None, "Complete all required customer information.", 400
+
+    if (
+        len(first_name) > 80
+        or len(last_name) > 80
+        or len(email) > 150
+        or len(phone) > 25
+        or len(emergency_contact) > 150
+        or "@" not in email
+    ):
+        return None, "Enter valid customer information.", 400
+
+    cursor.execute(
+        """
+        INSERT INTO camper
+            (first_name, last_name, email, phone, emergency_contact)
+        VALUES (%s, %s, %s, %s, %s)
+        ON DUPLICATE KEY UPDATE
+            camper_id = LAST_INSERT_ID(camper_id)
+        """,
+        (first_name, last_name, email, phone, emergency_contact or None),
+    )
+
+    camper = {"camper_id": cursor.lastrowid}
 
     cursor.execute(
         """
