@@ -1,1 +1,28 @@
+{% extends "base.html" %}
 
+{% block content %}
+<h2>Checkout</h2>
+
+<h3>Reservation Summary</h3>
+
+<p>Reservation ID: {{ reservation.reservation_id }}</p>
+<p>Facility: {{ reservation.spot_code }}</p>
+<p>Start Date: {{ reservation.start_date }}</p>
+<p>End Date: {{ reservation.end_date }}</p>
+<p>Guests: {{ reservation.num_guests }}</p>
+<p>Total: ${{ "%.2f"|format(total) }}</p>
+
+<form method="POST">
+    <label for="payment_method">Payment Method</label>
+
+    <select id="payment_method" name="payment_method" required>
+        <option value="Credit Card">Credit Card</option>
+        <option value="Debit Card">Debit Card</option>
+        <option value="Cash">Cash</option>
+    </select>
+
+    <button type="submit">Complete Payment</button>
+</form>
+
+<p>Payments are simulated for this project.</p>
+{% endblock %
