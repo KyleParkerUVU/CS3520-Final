@@ -1,1 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Cottonwood Creek Campgrounds</title>
+</head>
+<body>
+    <main>
+        <h1>Cottonwood Creek Campgrounds</h1>
 
+        {% for campground, campground_sites in sites|groupby("campground_name") %}
+        <section>
+            <h2>{{ campground }}</h2>
+            <ul>
+                {% for site in campground_sites %}
+                <li>
+                    <h3>{{ site.spot_code }} · {{ site.type_name }}</h3>
+                    <p>${{ "%.2f"|format(site.base_rate) }} {{ site.billing_unit|lower }}
+                        · Up to {{ site.max_capacity }} guests</p>
+                    {% if site.max_rv_length_ft %}
+                    <p>Maximum RV length: {{ site.max_rv_length_ft }} ft</p>
+                    {% endif %}
+                    {% if amenities.get(site.facility_id) %}
+                    <p>{{ amenities[site.facility_id]|join(", ") }}</p>
+                    {% endif %}
+                    {% if site.status == "Available" %}
+                    <a href="{{ url_for('book', facility_id=site.facility_id) }}">
+                        Check dates for {{ site.spot_code }}
+                    </a>
+                    {% else %}
+                    <p>{{ site.status }}</p>
+                    {% endif %}
+                </li>
+                {% endfor %}
+            </ul>
+        </section>
+        {% else %}
+        <p>No sites are listed. Load the campground seed data first.</p>
+        {% endfor %}
+    </main>
+</body>
+</html>
