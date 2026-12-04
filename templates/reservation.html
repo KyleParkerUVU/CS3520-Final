@@ -1,1 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Book {{ site.spot_code }}</title>
+</head>
+<body>
+    <main>
+        <p><a href="{{ url_for('facilities') }}">Back to campgrounds</a></p>
+        <h1>Book {{ site.spot_code }}</h1>
+        <p>{{ site.campground_name }} · {{ site.type_name }}</p>
+        <p>${{ "%.2f"|format(site.base_rate) }} {{ site.billing_unit|lower }}
+            · Up to {{ site.max_capacity }} guests</p>
 
+        {% if amenities %}
+        <p>{{ amenities|join(", ") }}</p>
+        {% endif %}
+
+        {% if error %}
+        <p role="alert">{{ error }}</p>
+        {% endif %}
+
+        {% if site.status == "Available" %}
+        <form method="post">
+            <p>
+                <label for="start_date">
+                    {{ "Check-in date" if site.billing_unit == "Per Night" else "Visit date" }}
+                </label>
+                <input type="date" id="start_date" name="start_date" min="{{ today }}"
+                    value="{{ request.form.get('start_date', '') }}" required>
+            </p>
+
+            {% if site.billing_unit == "Per Night" %}
+            <p>
+                <label for="end_date">Checkout date</label>
+                <input type="date" id="end_date" name="end_date" min="{{ today }}"
+                    value="{{ request.form.get('end_date', '') }}" required>
+            </p>
+            {% endif %}
+
+            <p>
+                <label for="num_guests">Number of guests</label>
+                <input type="number" id="num_guests" name="num_guests" min="1"
+                    max="{{ site.max_capacity }}"
+                    value="{{ request.form.get('num_guests', '1') }}" required>
+            </p>
+            <button type="submit">Save reservation</button>
+        </form>
+        {% else %}
+        <p>Site status: {{ site.status }}</p>
+        {% endif %}
+    </main>
+</body>
+</html>
