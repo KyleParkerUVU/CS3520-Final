@@ -32,6 +32,11 @@ def get_amenities(cursor, facility_id):
 
 
 @app.get("/")
+def index():
+    return render_template("index.html")
+
+
+@app.get("/facilities")
 def facilities():
     with closing(connect()) as db, closing(db.cursor(dictionary=True)) as cursor:
         cursor.execute(FACILITY_QUERY + " ORDER BY c.name, f.spot_code")
