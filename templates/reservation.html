@@ -23,6 +23,7 @@
 
         {% if site.status == "Available" %}
         <form method="post">
+
             <h2>Customer Information</h2>
 
 <p>
@@ -78,6 +79,23 @@
                     max="{{ site.max_capacity }}"
                     value="{{ request.form.get('num_guests', '1') }}" required>
             </p>
+            <h2>Optional Extras</h2>
+
+{% for extra in extras %}
+<p>
+    <label for="extra_{{ extra.extra_item_id }}">
+        {{ extra.item_name }} - ${{ "%.2f"|format(extra.unit_price) }}
+    </label>
+
+    <input type="number"
+           id="extra_{{ extra.extra_item_id }}"
+           name="extra_{{ extra.extra_item_id }}"
+           min="0"
+           max="100"
+           value="{{ request.form.get('extra_' ~ extra.extra_item_id, '0') }}"
+           required>
+</p>
+{% endfor %}
             <button type="submit">Save reservation</button>
         </form>
         {% else %}
