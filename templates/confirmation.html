@@ -35,6 +35,21 @@
             <dt>Base price</dt>
             <dd>${{ "%.2f"|format(base_price) }}</dd>
         </dl>
+        {% if extras %}
+        <h2>Selected Extras</h2>
+
+        <ul>
+            {% for extra in extras %}
+            <li>
+                {{ extra.item_name }} x {{ extra.quantity }}
+                - ${{ "%.2f"|format(extra.subtotal) }}
+            </li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+
+        <p>Extras: ${{ "%.2f"|format(extras_total) }}</p>
+        <h2>Total: ${{ "%.2f"|format(total) }}</h2>
 
         {% if reservation.status == "Pending" %}
         <form action="{{ url_for('checkout', reservation_id=reservation.reservation_id) }}" method="GET">
