@@ -8,6 +8,10 @@
 <body>
     <main>
         <h1>Cottonwood Creek Campgrounds</h1>
+        <nav>
+    <a href="{{ url_for('facilities') }}">Home</a>
+    <a href="{{ url_for('dashboard') }}">Staff Dashboard</a>
+</nav>
 
         {% for campground, campground_sites in sites|groupby("campground_name") %}
         <section>
