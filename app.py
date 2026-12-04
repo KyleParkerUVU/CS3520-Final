@@ -1,1 +1,198 @@
+from contextlib import closing
+from datetime import date
 
+from flask import Flask, abort, redirect, render_template, request, url_for
+
+from database import connect
+
+app = Flask(__name__)
+
+FACILITY_QUERY = """
+    SELECT f.facility_id, f.spot_code, f.max_capacity, f.max_rv_length_ft,
+           f.status, c.name AS campground_name, t.type_name,
+           t.billing_unit, t.base_rate
+    FROM facility AS f
+    JOIN campground AS c ON c.campground_id = f.campground_id
+    JOIN facility_type AS t ON t.facility_type_id = f.facility_type_id
+"""
+
+
+def get_amenities(cursor, facility_id):
+    cursor.execute(
+        """
+        SELECT a.amenity_name
+        FROM facility_amenity AS fa
+        JOIN amenity AS a ON a.amenity_id = fa.amenity_id
+        WHERE fa.facility_id = %s
+        ORDER BY a.amenity_name
+        """,
+        (facility_id,),
+    )
+    return [row["amenity_name"] for row in cursor.fetchall()]
+
+
+@app.get("/")
+def facilities():
+    with closing(connect()) as db, closing(db.cursor(dictionary=True)) as cursor:
+        cursor.execute(FACILITY_QUERY + " ORDER BY c.name, f.spot_code")
+        sites = cursor.fetchall()
+
+        cursor.execute(
+            """
+            SELECT fa.facility_id, a.amenity_name
+            FROM facility_amenity AS fa
+            JOIN amenity AS a ON a.amenity_id = fa.amenity_id
+            ORDER BY a.amenity_name
+            """
+        )
+        amenities = {}
+        for row in cursor.fetchall():
+            amenities.setdefault(row["facility_id"], []).append(row["amenity_name"])
+
+    return render_template("facilities.html", sites=sites, amenities=amenities)
+
+
+@app.route("/facilities/<int:facility_id>/book", methods=["GET", "POST"])
+def book(facility_id):
+    with closing(connect()) as db, closing(db.cursor(dictionary=True)) as cursor:
+        if request.method == "POST":
+            db.start_transaction(isolation_level="READ COMMITTED")
+            cursor.execute(
+                "SELECT facility_id FROM facility WHERE facility_id = %s FOR UPDATE",
+                (facility_id,),
+            )
+            if cursor.fetchone() is None:
+                abort(404)
+
+        cursor.execute(FACILITY_QUERY + " WHERE f.facility_id = %s", (facility_id,))
+        site = cursor.fetchone()
+        if site is None:
+            abort(404)
+
+        amenities = get_amenities(cursor, facility_id)
+        error = None
+        status_code = 200
+
+        if request.method == "POST":
+            reservation_id, error, status_code = save_reservation(cursor, site)
+            if reservation_id is not None:
+                db.commit()
+                return redirect(
+                    url_for("confirmation", reservation_id=reservation_id),
+                    code=303,
+                )
+            db.rollback()
+
+    return render_template(
+        "reservation.html",
+        site=site,
+        amenities=amenities,
+        today=date.today().isoformat(),
+        error=error,
+    ), status_code
+
+
+def save_reservation(cursor, site):
+    if site["status"] != "Available":
+        return None, "This site is currently unavailable.", 409
+
+    overnight = site["billing_unit"] == "Per Night"
+
+    try:
+        start = date.fromisoformat(request.form.get("start_date", ""))
+        end = date.fromisoformat(request.form.get("end_date", "")) if overnight else start
+        guests = int(request.form.get("num_guests", ""))
+    except ValueError:
+        return None, "Enter valid dates and a whole number of guests.", 400
+
+    if start < date.today():
+        return None, "Choose a reservation date of today or later.", 400
+
+    if overnight and end <= start:
+        return None, "Checkout must be after check-in.", 400
+
+    if not 1 <= guests <= site["max_capacity"]:
+        return None, f"Enter between 1 and {site['max_capacity']} guests.", 400
+
+    cursor.execute(
+        """
+        SELECT reservation_id
+        FROM reservation
+        WHERE facility_id = %s
+          AND status <> 'Cancelled'
+          AND (
+              (booking_type = 'Overnight' AND start_date < %s AND end_date > %s)
+              OR
+              (booking_type = 'Day-Use' AND start_date < %s AND end_date >= %s)
+          )
+        LIMIT 1
+        """ if overnight else """
+        SELECT reservation_id
+        FROM reservation
+        WHERE facility_id = %s
+          AND status <> 'Cancelled'
+          AND start_date <= %s
+          AND (
+              (booking_type = 'Overnight' AND end_date > %s)
+              OR
+              (booking_type = 'Day-Use' AND end_date >= %s)
+          )
+        LIMIT 1
+        """,
+        (site["facility_id"], end, start, end, start)
+        if overnight else (site["facility_id"], start, start, start),
+    )
+    if cursor.fetchone() is not None:
+        return None, "This site is already booked for those dates.", 409
+
+    cursor.execute("SELECT camper_id FROM camper ORDER BY camper_id LIMIT 1")
+    camper = cursor.fetchone()
+    if camper is None:
+        return None, "Load the seed data to add a demo camper.", 503
+
+    cursor.execute(
+        """
+        INSERT INTO reservation
+            (camper_id, facility_id, start_date, end_date, booking_type,
+             num_guests, status)
+        VALUES (%s, %s, %s, %s, %s, %s, 'Pending')
+        """,
+        (
+            camper["camper_id"],
+            site["facility_id"],
+            start,
+            end,
+            "Overnight" if overnight else "Day-Use",
+            guests,
+        ),
+    )
+    return cursor.lastrowid, None, 201
+
+
+@app.get("/reservations/<int:reservation_id>")
+def confirmation(reservation_id):
+    with closing(connect()) as db, closing(db.cursor(dictionary=True)) as cursor:
+        cursor.execute(
+            """
+            SELECT r.reservation_id, r.start_date, r.end_date, r.booking_type,
+                   r.num_guests, r.status, f.spot_code,
+                   c.name AS campground_name, t.base_rate
+            FROM reservation AS r
+            JOIN facility AS f ON f.facility_id = r.facility_id
+            JOIN campground AS c ON c.campground_id = f.campground_id
+            JOIN facility_type AS t ON t.facility_type_id = f.facility_type_id
+            WHERE r.reservation_id = %s
+            """,
+            (reservation_id,),
+        )
+        reservation = cursor.fetchone()
+
+    if reservation is None:
+        abort(404)
+
+    nights = (reservation["end_date"] - reservation["start_date"]).days
+    units = nights if reservation["booking_type"] == "Overnight" else 1
+    base_price = reservation["base_rate"] * units
+    return render_template(
+        "confirmation.html", reservation=reservation, base_price=base_price
+    )
