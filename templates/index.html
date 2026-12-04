@@ -1,1 +1,41 @@
+{% extends "base.html" %}
 
+{% block content %}
+<h2>Welcome to Cottonwood Creek Campgrounds</h2>
+
+<p>Find and reserve campsites, RV sites, cabins, and day-use facilities.</p>
+
+<h3>Find a Facility</h3>
+
+<form method="GET" action="/facilities">
+    <label for="start_date">Arrival</label>
+    <input type="datetime-local" id="start_date" name="start_date" required>
+
+    <label for="end_date">Departure</label>
+    <input type="datetime-local" id="end_date" name="end_date" required>
+
+    <label for="booking_type">Stay Type</label>
+    <select id="booking_type" name="booking_type">
+        <option value="">All Types</option>
+        <option value="Overnight">Overnight</option>
+        <option value="Day-Use">Day-Use</option>
+    </select>
+
+    <label for="num_guests">Number of Guests</label>
+    <input type="number" id="num_guests" name="num_guests" min="1" value="1" required>
+
+    <button type="submit">Search Availability</button>
+</form>
+
+<h3>Our Facilities</h3>
+
+<ul>
+    <li>Tent campsites</li>
+    <li>30-amp RV sites</li>
+    <li>50-amp RV sites</li>
+    <li>Rustic cabins</li>
+    <li>Picnic pavilions</li>
+    <li>Group BBQ shelters</li>
+    <li>Waterfront day-use areas</li>
+</ul>
+{% endblock %}
