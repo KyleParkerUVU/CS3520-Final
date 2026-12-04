@@ -11,24 +11,39 @@
         <dl>
             <dt>Campground</dt>
             <dd>{{ reservation.campground_name }}</dd>
+
             <dt>Site</dt>
             <dd>{{ reservation.spot_code }}</dd>
+
             {% if reservation.booking_type == "Overnight" %}
             <dt>Check-in</dt>
             <dd>{{ reservation.start_date }}</dd>
+
             <dt>Checkout</dt>
             <dd>{{ reservation.end_date }}</dd>
             {% else %}
             <dt>Visit date</dt>
             <dd>{{ reservation.start_date }}</dd>
             {% endif %}
+
             <dt>Guests</dt>
             <dd>{{ reservation.num_guests }}</dd>
+
             <dt>Status</dt>
             <dd>{{ reservation.status }}</dd>
+
             <dt>Base price</dt>
             <dd>${{ "%.2f"|format(base_price) }}</dd>
         </dl>
+
+        {% if reservation.status == "Pending" %}
+        <form action="{{ url_for('checkout', reservation_id=reservation.reservation_id) }}" method="GET">
+            <button type="submit">Proceed to Checkout</button>
+        </form>
+        {% elif reservation.status == "Confirmed" %}
+        <p>Payment completed successfully. Your reservation is confirmed.</p>
+        {% endif %}
+
         <p><a href="{{ url_for('facilities') }}">Back to campgrounds</a></p>
     </main>
 </body>
