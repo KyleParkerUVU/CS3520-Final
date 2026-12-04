@@ -265,5 +265,47 @@ def checkout(reservation_id):
         reservation=reservation,
         total=total,
     )
+@app.get("/dashboard")
+def dashboard():
+    with closing(connect()) as db, closing(db.cursor(dictionary=True)) as cursor:
+        cursor.execute("SELECT COUNT(*) AS total FROM facility")
+        total_facilities = cursor.fetchone()["total"]
+
+        cursor.execute("""
+            SELECT COUNT(DISTINCT facility_id) AS total
+            FROM reservation
+            WHERE status = 'Checked-In'
+        """)
+        occupied_facilities = cursor.fetchone()["total"]
+
+        cursor.execute("SELECT COUNT(*) AS total FROM reservation")
+        total_reservations = cursor.fetchone()["total"]
+
+        cursor.execute("""
+            SELECT COALESCE(SUM(amount), 0) AS total
+            FROM payment
+            WHERE payment_status = 'Paid'
+        """)
+        total_revenue = cursor.fetchone()["total"]
+
+        cursor.execute("""
+            SELECT r.*, c.first_name, c.last_name, f.spot_code
+            FROM reservation AS r
+            JOIN camper AS c ON r.camper_id = c.camper_id
+            JOIN facility AS f ON r.facility_id = f.facility_id
+            WHERE r.start_date >= CURDATE()
+            AND r.status IN ('Pending', 'Confirmed')
+            ORDER BY r.start_date
+        """)
+        reservations = cursor.fetchall()
+
+    return render_template(
+        "dashboard.html",
+        total_facilities=total_facilities,
+        occupied_facilities=occupied_facilities,
+        total_reservations=total_reservations,
+        total_revenue=total_revenue,
+        reservations=reservations
+    )
 if __name__ == "__main__":
     app.run(debug=True)
