@@ -33,29 +33,131 @@ def get_amenities(cursor, facility_id):
 
 @app.get("/")
 def index():
-    return render_template("index.html")
+    with closing(connect()) as db, closing(db.cursor(dictionary=True)) as cursor:
+        cursor.execute("SELECT type_name FROM facility_type ORDER BY type_name")
+        facility_types = cursor.fetchall()
+
+        cursor.execute("SELECT * FROM amenity ORDER BY amenity_name")
+        amenities = cursor.fetchall()
+
+    return render_template(
+        "index.html",
+        facility_types=facility_types,
+        amenities=amenities
+    )
 
 
 @app.get("/facilities")
 def facilities():
+    start_date = request.args.get("start_date", "")
+    end_date = request.args.get("end_date", "")
+    booking_type = request.args.get("booking_type", "")
+    facility_type = request.args.get("facility_type", "")
+    amenity = request.args.get("amenity", type=int)
+    guests = request.args.get("num_guests", type=int)
+
+    query = FACILITY_QUERY + " WHERE 1 = 1"
+    params = []
+
+    if request.args:
+        query += " AND f.status = 'Available'"
+
+    if guests is not None:
+        if guests < 1:
+            abort(400)
+
+        query += " AND f.max_capacity >= %s"
+        params.append(guests)
+
+    if booking_type == "Overnight":
+        query += " AND t.billing_unit = 'Per Night'"
+    elif booking_type == "Day-Use":
+        query += " AND t.billing_unit = 'Per Day'"
+
+    if facility_type:
+        query += " AND t.type_name = %s"
+        params.append(facility_type)
+
+    if amenity:
+        query += """
+            AND EXISTS (
+                SELECT 1
+                FROM facility_amenity AS fa
+                WHERE fa.facility_id = f.facility_id
+                AND fa.amenity_id = %s
+            )
+        """
+        params.append(amenity)
+
+    if start_date:
+        try:
+            start = date.fromisoformat(start_date)
+            end = date.fromisoformat(end_date) if end_date else start
+        except ValueError:
+            abort(400)
+
+        if start < date.today() or end < start:
+            abort(400)
+
+        if end == start:
+            query += " AND t.billing_unit = 'Per Day'"
+
+        query += """
+            AND NOT EXISTS (
+                SELECT 1
+                FROM reservation AS r
+                WHERE r.facility_id = f.facility_id
+                AND r.status <> 'Cancelled'
+                AND (
+                    (
+                        t.billing_unit = 'Per Night'
+                        AND r.start_date < %s
+                        AND (
+                            (r.booking_type = 'Overnight' AND r.end_date > %s)
+                            OR
+                            (r.booking_type = 'Day-Use' AND r.end_date >= %s)
+                        )
+                    )
+                    OR
+                    (
+                        t.billing_unit = 'Per Day'
+                        AND r.start_date <= %s
+                        AND (
+                            (r.booking_type = 'Overnight' AND r.end_date > %s)
+                            OR
+                            (r.booking_type = 'Day-Use' AND r.end_date >= %s)
+                        )
+                    )
+                )
+            )
+        """
+        params.extend([end, start, start, start, start, start])
+
+    query += " ORDER BY c.name, f.spot_code"
+
     with closing(connect()) as db, closing(db.cursor(dictionary=True)) as cursor:
-        cursor.execute(FACILITY_QUERY + " ORDER BY c.name, f.spot_code")
+        cursor.execute(query, tuple(params))
         sites = cursor.fetchall()
 
-        cursor.execute(
-            """
+        cursor.execute("""
             SELECT fa.facility_id, a.amenity_name
             FROM facility_amenity AS fa
             JOIN amenity AS a ON a.amenity_id = fa.amenity_id
             ORDER BY a.amenity_name
-            """
-        )
+        """)
+
         amenities = {}
+
         for row in cursor.fetchall():
-            amenities.setdefault(row["facility_id"], []).append(row["amenity_name"])
+            amenities.setdefault(
+                row["facility_id"], []
+            ).append(row["amenity_name"])
 
-    return render_template("facilities.html", sites=sites, amenities=amenities)
-
+    return render_template(
+        "facilities.html",
+        sites=sites,
+        amenities=amenities
+    )
 
 @app.route("/facilities/<int:facility_id>/book", methods=["GET", "POST"])
 def book(facility_id):
