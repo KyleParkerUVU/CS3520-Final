@@ -1,1 +1,61 @@
+{% extends "base.html" %}
 
+{% block content %}
+<h2>Staff Dashboard</h2>
+
+<div class="dashboard">
+    <div class="card">
+        <h3>Total Facilities</h3>
+        <p>{{ total_facilities }}</p>
+    </div>
+
+    <div class="card">
+        <h3>Occupied Facilities</h3>
+        <p>{{ occupied_facilities }}</p>
+    </div>
+
+    <div class="card">
+        <h3>Total Reservations</h3>
+        <p>{{ total_reservations }}</p>
+    </div>
+
+    <div class="card">
+        <h3>Total Revenue</h3>
+        <p>${{ "%.2f"|format(total_revenue|default(0, true)) }}</p>
+    </div>
+</div>
+
+<h3>Upcoming Reservations</h3>
+
+<table>
+    <thead>
+        <tr>
+            <th>Reservation ID</th>
+            <th>Camper</th>
+            <th>Facility</th>
+            <th>Arrival</th>
+            <th>Departure</th>
+            <th>Status</th>
+        </tr>
+    </thead>
+
+    <tbody>
+        {% for reservation in reservations %}
+        <tr>
+            <td>{{ reservation.reservation_id }}</td>
+            <td>{{ reservation.first_name }} {{ reservation.last_name }}</td>
+            <td>{{ reservation.spot_code }}</td>
+            <td>{{ reservation.start_date }}</td>
+            <td>{{ reservation.end_date }}</td>
+            <td>{{ reservation.status }}</td>
+        </tr>
+        {% else %}
+        <tr>
+            <td colspan="6">No upcoming reservations.</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<a href="/manage_facilities">Manage Facilities</a>
+{% endblock %}
