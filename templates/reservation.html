@@ -23,6 +23,39 @@
 
         {% if site.status == "Available" %}
         <form method="post">
+            <h2>Customer Information</h2>
+
+<p>
+    <label for="first_name">First Name</label>
+    <input type="text" id="first_name" name="first_name"
+           maxlength="80" value="{{ request.form.get('first_name', '') }}" required>
+</p>
+
+<p>
+    <label for="last_name">Last Name</label>
+    <input type="text" id="last_name" name="last_name"
+           maxlength="80" value="{{ request.form.get('last_name', '') }}" required>
+</p>
+
+<p>
+    <label for="email">Email</label>
+    <input type="email" id="email" name="email"
+           maxlength="150" value="{{ request.form.get('email', '') }}" required>
+</p>
+
+<p>
+    <label for="phone">Phone Number</label>
+    <input type="tel" id="phone" name="phone"
+           maxlength="25" value="{{ request.form.get('phone', '') }}" required>
+</p>
+
+<p>
+    <label for="emergency_contact">Emergency Contact</label>
+    <input type="text" id="emergency_contact" name="emergency_contact"
+           maxlength="150" value="{{ request.form.get('emergency_contact', '') }}">
+</p>
+
+<h2>Reservation Information</h2>
             <p>
                 <label for="start_date">
                     {{ "Check-in date" if site.billing_unit == "Per Night" else "Visit date" }}
