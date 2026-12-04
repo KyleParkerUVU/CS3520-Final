@@ -196,7 +196,74 @@ def confirmation(reservation_id):
     return render_template(
         "confirmation.html", reservation=reservation, base_price=base_price
     )
+@app.route("/reservations/<int:reservation_id>/checkout", methods=["GET", "POST"])
+def checkout(reservation_id):
+    with closing(connect()) as db, closing(db.cursor(dictionary=True)) as cursor:
+        cursor.execute(
+            """
+            SELECT r.*, f.spot_code, t.base_rate
+            FROM reservation AS r
+            JOIN facility AS f ON f.facility_id = r.facility_id
+            JOIN facility_type AS t
+                ON t.facility_type_id = f.facility_type_id
+            WHERE r.reservation_id = %s
+            FOR UPDATE
+            """,
+            (reservation_id,),
+        )
+        reservation = cursor.fetchone()
+
+        if reservation is None:
+            abort(404)
+
+        if reservation["status"] != "Pending":
+            return redirect(
+                url_for("confirmation", reservation_id=reservation_id)
+            )
+
+        nights = (
+            reservation["end_date"] - reservation["start_date"]
+        ).days
+
+        units = nights if reservation["booking_type"] == "Overnight" else 1
+        total = reservation["base_rate"] * units
+
+        if request.method == "POST":
+            payment_method = request.form.get("payment_method")
+
+            if payment_method not in ("Credit Card", "Debit Card"):
+                abort(400)
+
+            cursor.execute(
+                """
+                INSERT INTO payment
+                    (reservation_id, amount, payment_date,
+                     payment_method, payment_status)
+                VALUES (%s, %s, %s, %s, 'Paid')
+                """,
+                (reservation_id, total, date.today(), payment_method),
+            )
+
+            cursor.execute(
+                """
+                UPDATE reservation
+                SET status = 'Confirmed'
+                WHERE reservation_id = %s
+                """,
+                (reservation_id,),
+            )
+
+            db.commit()
+
+            return redirect(
+                url_for("confirmation", reservation_id=reservation_id),
+                code=303,
+            )
+
+    return render_template(
+        "checkout.html",
+        reservation=reservation,
+        total=total,
+    )
 if __name__ == "__main__":
     app.run(debug=True)
-
-
