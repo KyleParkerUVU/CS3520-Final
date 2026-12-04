@@ -25,8 +25,7 @@
     </div>
 </div>
 
-<h3>Upcoming Reservations</h3>
-
+<h3>Active Reservations</h3>
 <table>
     <thead>
         <tr>
@@ -36,6 +35,7 @@
             <th>Arrival</th>
             <th>Departure</th>
             <th>Status</th>
+            <th>Action</th>
         </tr>
     </thead>
 
@@ -48,10 +48,27 @@
             <td>{{ reservation.start_date }}</td>
             <td>{{ reservation.end_date }}</td>
             <td>{{ reservation.status }}</td>
+            <td>
+                {% if reservation.status == "Confirmed" %}
+                <form method="POST" action="{{ url_for('update_reservation_status', reservation_id=reservation.reservation_id) }}">
+                    <input type="hidden" name="status" value="Checked-In">
+                    <button type="submit">Check In</button>
+                </form>
+
+                {% elif reservation.status == "Checked-In" %}
+                <form method="POST" action="{{ url_for('update_reservation_status', reservation_id=reservation.reservation_id) }}">
+                    <input type="hidden" name="status" value="Completed">
+                    <button type="submit">Check Out</button>
+                </form>
+
+                {% elif reservation.status == "Pending" %}
+                <span>Awaiting Payment</span>
+                {% endif %}
+            </td>
         </tr>
         {% else %}
         <tr>
-            <td colspan="6">No upcoming reservations.</td>
+            <td colspan="7">No active reservations.</td>
         </tr>
         {% endfor %}
     </tbody>
